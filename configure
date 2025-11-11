@@ -11,6 +11,7 @@ CONFIG=".${CONFIG}.tmp"
 TMPDIR=$(mktemp -d config.XXXXXX)
 trap 'status=$?; rm -rf $TMPDIR; rm -f $CONFIG; exit $status' EXIT HUP INT QUIT TERM
 
+
 check_opts()
 {
     : ${PRODUCTION:=0}
@@ -58,13 +59,14 @@ check_toolchain()
     local bpftool_version
 
     : ${PKG_CONFIG:=pkg-config}
-    : ${CC=gcc}
-    : ${OBJCOPY=objcopy}
+    : ${CROSS_COMPILE=}
+    : ${CC=${CROSS_COMPILE}gcc}
+    : ${OBJCOPY=${CROSS_COMPILE}objcopy}
     : ${CLANG=clang}
     : ${M4=m4}
     : ${EMACS=emacs}
     : ${BPFTOOL=bpftool}
-    : ${READELF=readelf}
+    : ${READELF=${CROSS_COMPILE}readelf}
     : ${ARCH_INCLUDES=}
     : ${ARCH_NAME=}
 
@@ -76,8 +78,6 @@ check_toolchain()
             exit 1;
         fi;
     done
-
-    ARCH_NAME=$($CC -print-multiarch 2>/dev/null)
 
     clang_version=$($CLANG --version | sed -nE 's/.*clang version ([[:digit:]]+).*/\1/p')
     if [ "$?" -ne "0" ]; then
@@ -117,12 +117,16 @@ check_toolchain()
         BPFTOOL=
     fi
 
-    if [ -z "$ARCH_INCLUDES" ] && [ -n "$ARCH_NAME" ]; then
-        for dir in $(echo | $CC -Wp,-v -E - 2>&1 | grep '^ '); do
-            local idir
-            idir="${dir}/${ARCH_NAME}/"
-            [ -d "$idir" ] && ARCH_INCLUDES="-I${idir} $ARCH_INCLUDES"
-        done
+    if [ -z "$CROSS_COMPILE" ]; then
+	ARCH_NAME=$($CC -print-multiarch 2>/dev/null)
+
+	if [ -z "$ARCH_INCLUDES" ] && [ -n "$ARCH_NAME" ]; then
+	    for dir in $(echo | $CC -Wp,-v -E - 2>&1 | grep '^ '); do
+	        local idir
+	        idir="${dir}/${ARCH_NAME}/"
+	        [ -d "$idir" ] && ARCH_INCLUDES="-I${idir} $ARCH_INCLUDES"
+	    done
+	fi
     fi
 
     echo "PKG_CONFIG:=${PKG_CONFIG}" >>$CONFIG
@@ -135,6 +139,7 @@ check_toolchain()
     echo "READELF:=${READELF}" >> $CONFIG
     echo "BPFTOOL:=${BPFTOOL}" >> $CONFIG
     [ -n "$BPFTOOL" ] && echo "HAVE_FEATURES+=BPFTOOL" >>"$CONFIG"
+    echo "CROSS_COMPILE:=${CROSS_COMPILE}" >> $CONFIG
 }
 
 check_zlib()

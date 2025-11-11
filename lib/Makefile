@@ -47,7 +47,7 @@ LIBBPF_SOURCES := $(wildcard libbpf/src/*.[ch])
 .PHONY: libbpf_clean
 libbpf/src/libbpf.a: $(LIBBPF_SOURCES)
 	@echo ; echo "  libbpf"
-	$(QUIET_CC)$(MAKE) -C libbpf/src CFLAGS="$(LIBBPF_CFLAGS)" $P
+	$(QUIET_CC)$(MAKE) CROSS_COMPILE=$(CROSS_COMPILE) -C libbpf/src CFLAGS="$(LIBBPF_CFLAGS)" $P
 	$(QUIET_INSTALL)$(MAKE) -C libbpf/src install_headers DESTDIR=root PREFIX=/ $P
 
 libbpf_clean:
